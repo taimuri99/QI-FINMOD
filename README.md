@@ -1,6 +1,6 @@
 # QIF — Quantum Information Forecaster
 
-**Research interface v0.4 · Forecasting engine v0.3**
+**Research interface v0.4.1 · Forecasting engine v0.3**
 
 QIF investigates whether simulated quantum reservoir dynamics offer useful features for short-horizon financial forecasting. It is a classical numerical simulation, not a quantum computer, trading system, or demonstration of quantum advantage.
 
@@ -94,6 +94,12 @@ Do not infer accuracy from visually overlapping price lines: a last-price baseli
 | tests/ | Synthetic smoke tests |
 
 API: GET /api/health, POST /api/backtest, GET /api/experiments, GET /api/experiments/{run_id}, GET /api/live, POST /api/live/start and /api/live/stop. The backend health version remains 0.3 intentionally; v0.4 changes presentation only.
+
+## Research workspace (v0.4.1)
+
+Use the sidebar to switch between experiment setup, overview, forecasts, benchmarks, quantum lab, saved experiments, test observations, methodology and live research. The same result remains available across workspaces. Forecast charts support price, log returns in basis points, signed price error and trailing 30-observation OOS R². Returns are reconstructed as log(price / random_walk_price), because the backend random-walk prediction is the last known close. Rolling skill is 100 × (1 − sum of squared quantum return errors / sum of squared actual returns); incomplete windows and zero denominators are unavailable. Overlapping windows are descriptive, not independent tests. Hover over the chart or use the keyboard-accessible observation slider. Toggle series using the legend. Export full test observations as CSV or the full experiment as JSON. Quantum charts can expand individually.
+
+The original quantum implementation calculates entropy and purity on the **full** evolved density matrix, not the reduced memory matrix. For n qubits, entropy is bounded by 0 and n bits and purity by 2⁻ⁿ and 1. Without noise, unitary evolution preserves the spectrum of the input–memory product state; a pure input with two maximally mixed memory qubits can therefore produce full-state entropy near 2 and purity near 0.25. These values do not by themselves establish useful predictive memory.
 
 ## Installation and usage
 
