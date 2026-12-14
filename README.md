@@ -110,11 +110,21 @@ Use the sidebar to switch between experiment setup, overview, forecasts, benchma
 
 The original quantum implementation calculates entropy and purity on the **full** evolved density matrix, not the reduced memory matrix. For n qubits, entropy is bounded by 0 and n bits and purity by 2⁻ⁿ and 1. Without noise, unitary evolution preserves the spectrum of the input–memory product state; a pure input with two maximally mixed memory qubits can therefore produce full-state entropy near 2 and purity near 0.25. These values do not by themselves establish useful predictive memory.
 
+## v0.5 — Extensible financial intelligence
+
+The feature registry in `backend/features.py` is the single source of truth for feature IDs, groups, descriptions and causal calculations. The `/api/features` endpoint exposes this catalog to the UI. Add a new OHLCV feature by registering a function `(dataframe, lookback) -> Series`; no UI or model edits are required for ordinary additions. External datasets still require adapters and timestamp alignment. The original six-feature `all` preset and `returns` preset remain; `expanded` selects the full registry. Individual selections override presets. Undefined interior values are rejected rather than silently compressing time. Constant-feature correlations are undefined and displayed as missing.
+
+`backend/encoding.py` provides legacy grouped encoding, training-only PCA and seeded random projection. The latter two compress to at most two features per input qubit. Classical benchmarks receive the original standardized features. These comparisons do not establish quantum advantage. The quantum Hamiltonian and live worker remain unchanged.
+
+Forecast horizons are 1–24 candles. The target is log(close[t+h]/close[t]); the random walk predicts zero. Training and validation labels crossing the next split boundary are excluded; rolling refits only use matured labels. Overlapping test targets are dependent. The next forecast uses the latest available feature row. Empirical interval coverage is measured on held-out targets using validation residual quantiles. Direction accuracy is reported for the return model; dedicated classification and volatility targets are deferred.
+
+The Financial intelligence workspace shows the selected features, training-only Pearson correlations, the last 300 feature observations and empirical interval coverage. Feature timestamps denote candle opens; forecast timestamps denote target candle closes. The registry includes price/momentum, risk, volume, information complexity and simple causal regime proxies. No external datasets, cross-asset joins, dedicated volatility model, re-uploading or multi-reservoir implementation are included yet. Existing saved experiments remain readable. Cloud limits and authentication are unchanged.
+
 ## Installation and usage
 
-### Existing installation: update to v0.4
+### Existing installation: update to v0.5
 
-Replace only `frontend/index.html` and `README.md`. Preserve all backend files, `.venv`, `.gitignore`, `render.yaml`, and `.python-version`. No dependency changes. Refresh the browser after replacing the frontend. For cloud deployment, commit and push these two files; Render can redeploy automatically if enabled.
+Copy only the seven supplied files to their matching paths: `backend/features.py`, `backend/encoding.py`, `backend/model.py`, `backend/main.py`, `frontend/index.html`, `tests/test_features.py`, and `README.md`. Keep the rest of the project. Run `python -m unittest discover -s tests` in the activated environment, then `bash run.sh`. Test locally before committing and pushing. No new dependencies.
 
 ### New local installation (macOS)
 
