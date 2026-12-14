@@ -1,58 +1,150 @@
-# QIF v0.3 — Quantum Information Forecaster
+# QIF — Quantum Information Forecaster
 
-Experimental financial forecasting using simulated quantum reservoir dynamics. No trading, no proven predictive advantage.
+**Research interface v0.4 · Forecasting engine v0.3**
 
-## macOS quick start
-Install Python 3.12 (already installed for existing users). Open this folder in VS Code. Run `bash setup.sh` once, then `bash run.sh` and visit http://127.0.0.1:8000. Alternatively run `chmod +x Launch-QIF.command` once and double-click that file in Finder. It opens the browser and starts the server. If macOS blocks it, use the terminal command `bash Launch-QIF.command`. Keep the terminal open; Ctrl+C stops the server. API docs: http://127.0.0.1:8000/docs.
+QIF investigates whether simulated quantum reservoir dynamics offer useful features for short-horizon financial forecasting. It is a classical numerical simulation, not a quantum computer, trading system, or demonstration of quantum advantage.
 
-## Structure
-- setup.sh: master dependency installer, explicitly Python 3.12.
-- run.sh: local server launcher.
-- Launch-QIF.command: Mac launcher.
-- requirements.txt: dependencies.
-- backend/main.py: API and experiment storage.
-- backend/market_data.py: validated historical OHLCV ingestion.
-- backend/legacy_qif.py: original archive downloader and standalone prototype.
-- backend/quantum.py: density matrix reservoir, Hamiltonian, partial trace, entropy, mutual information, purity, fidelity.
-- backend/model.py: causal features, validation, rolling refits, benchmarks and empirical forecast interval.
-- backend/live.py: polling worker and SQLite forecast ledger.
-- frontend/index.html: dashboard, laboratory, live history, saved runs.
-- data/: ignored local datasets and results.
-- tests/: synthetic smoke tests.
-- .gitignore: excludes environment, secrets, generated data.
-- .vscode/tasks.json: Launch QIF task.
+Hosted research pilot: https://qif-research.onrender.com/research (restricted access).
 
-## Research workflow
-1. Choose asset, historical dates, interval and quantum parameters. Start with 3 days, 5 minutes, 4 qubits.
-2. Download Binance archive candles or place your own contiguous one-minute CSV at data/market.csv (time,open,high,low,close,volume; time is candle OPEN UTC). Local mode uses entire CSV regardless of date controls. Symbol is a label in local mode.
-3. Aggregate complete candles, compute causal returns, momentum, volatility, volume and range; fit scaler on training only.
-4. Encode feature groups into input qubits; preserve reduced memory state, evolve with Ising Hamiltonian and optional depolarization. Measure Z and ZZ; compute quantum diagnostics.
-5. Chronological 60/20/20 split; choose readout hyperparameters on validation; rolling refit using only known targets. Compare random walk, linear, noninteracting quantum, classical reservoir, gradient boosting and quantum with information features.
-6. View predictions, diagnostics and errors; export JSON. Forecast interval uses validation residual quantiles, not guaranteed 95% coverage. Historical forecast is not a current quote.
-7. Repeat with one parameter changed; reserve an untouched dataset for final conclusions. Automated sweeps, cross-asset simultaneous encoding, volatility targets and statistical significance tests remain future work.
+## Research architecture
 
-## Live mode
-Start the worker in the webpage. Polls Binance spot REST every 10 seconds; uses up to 1,000 recent completed one-minute candles and a fixed 3-qubit configuration. Refits from scratch for each new forecast. Only forecasts generated before target close are inserted; actuals are reconciled from closed candles. SQLite persists across restarts; worker must be restarted manually. Missed deadlines are skipped. Exchange availability varies by region; errors appear in UI. No fabricated fallback. Live forecasts are not trading signals. Local mode is single-user and unauthenticated; do not expose local mode directly to internet. Cloud mode disables live worker.
-
-## GitHub
-Create an empty private repository, then from this folder:
+```mermaid
+flowchart TD
+ A[Historical OHLCV candles] --> B[Validate and aggregate]
+ B --> C[Causal market features]
+ C --> D[Training-only standardization]
+ D --> E[Quantum reservoir simulation]
+ D --> F[Classical benchmarks]
+ E --> G[Pauli observables and information diagnostics]
+ G --> H[Validated readout and rolling refits]
+ F --> H
+ H --> I[Held-out predictions and metrics]
+ I --> J[Research dashboard and JSON export]
 ```
-git init
-git add .
-git status
-git commit -m "QIF v0.3 research platform"
-git branch -M main
-git remote add origin YOUR_REPOSITORY_URL
-git push -u origin main
+
+### Data and financial variables
+
+The archive downloader retrieves Binance one-minute spot candles for BTCUSDT, ETHUSDT or SOLUSDT, one asset per run. The loader sorts timestamps, rejects duplicates, missing minute steps, invalid prices/volume and unclosed final candles, then aggregates complete intervals (1, 5, 15 or 60 minutes). Local CSV is an alternative. No fabricated fallback is provided.
+
+Let P(t) be the close. The prediction target is the next candle log return, log(P(t+1)/P(t)). Features are current one-step log return, five- and fifteen-step log price differences, rolling standard deviation of returns, change in log(1+volume), and (high-low)/close. Returns-only mode retains the first three. Features are standardized using the initial training segment and clipped to ±8. Predicted price is P(t) × exp(predicted return). The horizon is one selected candle, not an independently configurable parameter.
+
+### Quantum reservoir
+
+For n qubits, the density matrix has dimension 2^n × 2^n. Input features are divided into groups and mapped through bounded tanh transformations to single-qubit amplitudes and phases. Their tensor product defines a pure input state. Remaining qubits retain the reduced memory state, initially maximally mixed.
+
+The simulated Hamiltonian combines seeded random pairwise ZZ couplings and transverse X fields. In units with reduced Planck constant set to one, U = exp(-i τ H). Each step forms the tensor product of input and memory states, evolves it as UρU†, and optionally applies depolarization: ρ ← (1-p)ρ + pI/2^n. The partial trace over input qubits produces the memory for the next step. Single-qubit Z and pairwise ZZ expectation values are the reservoir readout features.
+
+```mermaid
+flowchart LR
+ X[Market features] --> A[Input state]
+ M[Reduced memory] --> B[Joint density matrix]
+ A --> B --> C[Unitary evolution and noise]
+ C --> D[Pauli observables]
+ C --> E[Partial trace]
+ E --> M
+ C --> F[Information diagnostics]
 ```
-Review staged files before commit. GitHub Pages cannot execute Python. Cloud deployment configuration is included; see below.
 
-## Test
-`OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m unittest discover -s tests`. Synthetic tests do not establish real-market accuracy.
+The state dimension grows exponentially; the dense density matrix has 4^n entries. Increasing qubits raises computational cost without guaranteeing improved accuracy.
 
-## Cloud deployment (Render, initial pilot)
-Push the updated files to GitHub. In Render, create a Blueprint from the repository and select `render.yaml`. Supply a unique random password of at least 20 characters for QIF_PASSWORD in Render only; never commit it. The Python version is pinned to 3.12.10 for hosting. Render assigns the public HTTPS URL. The landing page and health endpoint are public; `/research` and all other API routes require HTTP Basic authentication (username `researcher`). Use HTTPS only. Local mode remains unchanged.
+| Diagnostic | Definition | Interpretation |
+|---|---|---|
+| Entropy | S(ρ) = −Tr(ρ log₂ρ) | State mixedness in bits, not market uncertainty directly |
+| Mutual information | S(A)+S(B)−S(AB) | Total input–memory correlations; not an entanglement measure by itself |
+| Purity | Tr(ρ²) | 1 for a pure state; lower for mixed states |
+| Fidelity | (Tr √(√ρ σ √ρ))² | Similarity to preceding reservoir state; 1 for identical states |
 
-Cloud limits: archive data only, up to 4 qubits, 3 days and 1000 aggregated candles per experiment; one concurrent backtest per process. Start with 3 days, 5 minutes, 4 qubits. Live worker is disabled. Free instances may sleep, have limited CPU/RAM, and lose saved results on restart or redeploy; export JSON immediately. No persistent disk, continuous operation, public research data, or production-grade rate limiting is provided. Exchange archive availability and hosted performance must be verified. Do not share the research password publicly.
+The dashboard displays diagnostics at test forecast origins. The API does not expose full density matrices, so no density-matrix heatmap is fabricated.
 
-After deployment, check `/api/health`, open `/research`, sign in, run a small historical backtest and export results. Confirm anonymous API requests return 401. For local use continue `bash run.sh`.
+### Evaluation and benchmarks
+
+Usable labeled observations are split chronologically 60% training, 20% validation and 20% testing (integer rounding). Ridge regularization is selected from 0.01, 0.1, 1, 10, 100 on validation; histogram gradient boosting selects between 3 and 7 maximum leaves. During testing, models are refitted periodically using preceding known labels. The final historical forecast refits using all labeled observations. The empirical range applies the 2.5th and 97.5th percentiles of quantum validation return residuals to the next prediction; coverage is not guaranteed.
+
+| Model | Role |
+|---|---|
+| Random walk | Zero return, last observed price |
+| Quantum reservoir | Ridge on interacting quantum observables |
+| Non-interacting reservoir | Same construction with zero ZZ coupling |
+| Linear regression | Ridge on standardized financial features |
+| Classical reservoir | Seeded tanh recurrent state with ridge readout |
+| Gradient boosting | Nonlinear benchmark on financial features |
+| Quantum + information | Ridge on observables plus information diagnostics |
+
+Return RMSE = sqrt(mean((predicted return − actual return)^2)); lower is better. The interface multiplies it by 10,000 to show basis points. Price MAE is mean absolute price error in quote units. OOS R² = 1 − sum(squared return errors)/sum(actual return²), relative to the zero-return baseline. Negative values mean worse squared error. Direction accuracy is the fraction of matching return signs; the random walk is not assigned a directional score. A value near 50% does not establish predictive skill, particularly if classes are imbalanced.
+
+### Reading results
+
+The overview explains whether the quantum model beats the baseline on squared return error and identifies the lowest RMSE model. Price and signed-error charts show the last 300 test forecasts with an observation inspector; metrics use the entire test segment. Expand In-depth analysis for the complete comparison and run configuration. Quantum diagnostics use separate scales. Saved runs can be reopened and exported as JSON. The historical next forecast is not a current market quote.
+
+Do not infer accuracy from visually overlapping price lines: a last-price baseline can look excellent in a price-level plot. Compare returns and errors instead. A single short run cannot establish statistical significance or quantum advantage. No transaction costs, significance tests, automated sweeps, cross-asset simultaneous encoding or guaranteed interval calibration are implemented. Repeated tuning on the same test window invalidates its role as an untouched test; reserve independent dates for final evaluation.
+
+## Implementation map
+
+| Path | Purpose |
+|---|---|
+| backend/main.py | FastAPI routes, cloud authentication, limits, JSON storage |
+| backend/market_data.py | OHLCV validation and aggregation |
+| backend/legacy_qif.py | Archive downloader and original prototype |
+| backend/quantum.py | Density matrix simulation and diagnostics |
+| backend/model.py | Features, benchmarks, chronological evaluation |
+| backend/live.py | Local polling worker and SQLite ledger |
+| frontend/index.html | Responsive self-contained interface, no external JS libraries |
+| render.yaml | Cloud deployment blueprint |
+| data/ | Local datasets and generated results; keep ignored |
+| tests/ | Synthetic smoke tests |
+
+API: GET /api/health, POST /api/backtest, GET /api/experiments, GET /api/experiments/{run_id}, GET /api/live, POST /api/live/start and /api/live/stop. The backend health version remains 0.3 intentionally; v0.4 changes presentation only.
+
+## Installation and usage
+
+### Existing installation: update to v0.4
+
+Replace only `frontend/index.html` and `README.md`. Preserve all backend files, `.venv`, `.gitignore`, `render.yaml`, and `.python-version`. No dependency changes. Refresh the browser after replacing the frontend. For cloud deployment, commit and push these two files; Render can redeploy automatically if enabled.
+
+### New local installation (macOS)
+
+Install Python 3.12, clone the repository and open the project folder in VS Code. Run:
+
+```bash
+bash setup.sh
+bash run.sh
+```
+
+Open http://127.0.0.1:8000. Keep the terminal running; Ctrl+C stops it. Alternatively `chmod +x Launch-QIF.command` once and double-click the launcher, or run `bash Launch-QIF.command`. Local API documentation: http://127.0.0.1:8000/docs. Local mode is unauthenticated; do not expose it directly to the internet.
+
+### Run an experiment
+
+1. Choose BTCUSDT, January 1 2025, 3 days, 5-minute candles and 4 qubits.
+2. Run the experiment; wait for completion. For advanced settings, vary one parameter at a time and retain at least one memory qubit.
+3. Read the summary, inspect price/error charts, compare benchmarks and expand the technical results.
+4. Export JSON and record the date window, configuration and source. Saved experiments can be reopened from History.
+5. For local CSV, put `market.csv` in `data/` with columns `time,open,high,low,close,volume`, contiguous one-minute candle OPEN timestamps in UTC. Local mode uses the entire CSV regardless of date controls; symbol is only a label.
+
+### Local live research
+
+Start the worker in Live research. It polls Binance spot REST every 10 seconds, uses up to 1,000 completed one-minute candles and a fixed three-qubit model. It refits for each forecast, saves only forecasts generated before target close and reconciles actuals from closed candles. SQLite persists locally; restart the worker manually after server restart. Missed deadlines are skipped. Exchange access varies by region. Stop the worker when finished. No trading signals are provided.
+
+### Cloud deployment (existing Render pilot)
+
+The existing service uses `render.yaml`. For a new service, create a Blueprint from GitHub, select the main branch, and supply `QIF_PASSWORD` (unique random password, at least 20 characters) in Render only. Username: `researcher`. Use HTTPS. Public landing page and health endpoint are unauthenticated; research and other API routes require Basic authentication. Preserve the working runtime settings on the existing service.
+
+Cloud limits: archive only, 4 qubits maximum, 3 days maximum, 1,000 aggregated candles maximum and one concurrent backtest per process. Live worker disabled. Free instances may sleep, have limited resources and lose saved experiments on restart; export results. No persistent cloud disk or production-grade rate limiting is provided. Do not share credentials.
+
+For an existing deployment, push only the intended files:
+
+```bash
+git add frontend/index.html README.md
+git status --short
+git commit -m "QIF v0.4 - Research analytics interface"
+git push origin main
+```
+
+Verify Render deployment, `/api/health`, authenticated `/research`, a historical experiment and JSON export. Anonymous research API requests should return 401. The public landing page is unchanged in this release.
+
+### Tests
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m unittest discover -s tests
+```
+
+Synthetic tests check basic behavior, not real-market predictive accuracy. Keep `.venv`, caches, secrets and generated data out of Git.
