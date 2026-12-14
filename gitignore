@@ -1,0 +1,46 @@
+# Python environments
+.venv/
+venv/
+env/
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Local research data
+/data/*
+!/data/.gitkeep
+
+# Databases and sidecars
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Generated outputs
+*.log
+qif_predictions.csv
+qif_metrics.csv
+qif_forecast.png
