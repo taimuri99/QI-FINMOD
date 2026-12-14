@@ -4,7 +4,16 @@
 
 QIF investigates whether simulated quantum reservoir dynamics offer useful features for short-horizon financial forecasting. It is a classical numerical simulation, not a quantum computer, trading system, or demonstration of quantum advantage.
 
-Hosted research pilot: https://qif-research.onrender.com/research (restricted access).
+## Quick access
+
+| Resource | Link | Description |
+| --- | --- | --- |
+| Public website | [QIF Research](https://qif-research.onrender.com/) | Public landing page and entry point. |
+| Research terminal | [Open dashboard](https://qif-research.onrender.com/research) | Password-protected forecasting and analytical workspace. |
+| System health | [API health check](https://qif-research.onrender.com/api/health) | JSON response showing backend status, version and cloud environment. |
+| Source code | [GitHub — QI-FINMOD](https://github.com/taimuri99/QI-FINMOD) | Project source, documentation and revision history. |
+
+The hosted pilot uses free Render hosting; the first request after inactivity may take longer. Research terminal access requires authorized credentials.
 
 ## Research architecture
 
