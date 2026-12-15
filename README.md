@@ -201,3 +201,10 @@ Both engines are selectable when installed on the server. NumPy remains the defa
 Copy the four Beta 8 replacement files to their matching paths in a working Beta 7.1 checkout. Keep requirements-qiskit.txt and backend/simulators.py from Beta 7.1. Commit and push to main. In Render, verify the service Build Command is `python -m pip install -r requirements.txt -r requirements-qiskit.txt` (update manually if Blueprint sync has not applied it). Keep the existing password and Python version settings. Deploy and check `/api/health` reports 0.8, then open `/research` and select Qiskit. Run identical NumPy and Qiskit experiments to check parity. For local use, activate .venv and install requirements-qiskit.txt if needed, then run `bash run.sh`.
 
 Free hosting has 512 MB RAM; Qiskit runtime memory and deployment are not yet verified. If deployment fails, restore the previous successful deploy or revert the Beta 8 commit and restore the old build command. No paid upgrade is required. Review Render billing and build spend limits: https://render.com/docs/free and https://render.com/docs/build-pipeline.
+
+## Beta 8.1 — Research Studio
+
+The frontend uses adaptive frosted-glass workspace themes, native sliders paired with numeric fields, a dedicated memory workspace, and measured overview and benchmark charts. Cumulative log returns are displayed only for one-step forecasts and are not trading profits. The existing quantum laboratory, financial feature catalog, exports, simulator selector and cloud limits remain intact. No new dependencies or backend changes.
+
+### Update and use
+Replace `frontend/index.html` and `README.md` only. Restart with `bash run.sh` locally, or commit and push both files to trigger the existing Render deployment. Run a historical experiment before inspecting charts. Older results may lack quantum or financial diagnostics.
