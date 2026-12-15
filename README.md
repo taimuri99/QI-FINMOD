@@ -208,3 +208,11 @@ The frontend uses adaptive frosted-glass workspace themes, native sliders paired
 
 ### Update and use
 Replace `frontend/index.html` and `README.md` only. Restart with `bash run.sh` locally, or commit and push both files to trigger the existing Render deployment. Run a historical experiment before inspecting charts. Older results may lack quantum or financial diagnostics.
+
+
+## Beta 8.1.1 — Forecast inspector hotfix
+The observation slider supports native dragging and keyboard navigation. Click the chart to select an observation; passive pointer movement no longer overrides the slider. Chart headings follow the selected metric. Replace `frontend/index.html` and this README; no backend or hosting changes are required.
+
+
+## Research Studio interface refinement (8.1.2)
+Visible beta branding removed. Forecast inspection updates the marker without rebuilding the chart; arrow buttons and numerical entry provide alternative navigation. Added return scatter, error histogram, signed forecasting skill, density matrix component selector and eigenvalue spectrum. Existing backend and hosting unchanged. Replace `frontend/index.html` and `README.md`, then hard-refresh after deployment.
