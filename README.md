@@ -45,9 +45,116 @@ The initial 60% of labeled observations is used for training, the next 20% for h
 
 Benchmarks include zero-return random walk, uncoupled quantum reservoir, linear ridge regression, classical recurrent reservoir, histogram gradient boosting and the information-augmented quantum readout when diagnostics are enabled. Reported metrics include return RMSE, price MAE, directional accuracy and out-of-sample R² relative to zero-return prediction. Positive R² indicates lower squared error than that baseline. Empirical forecast intervals use validation residual quantiles; their nominal coverage is not guaranteed under distribution shift.
 
+
+## Conceptual architecture
+
+```mermaid
+flowchart TD
+ A[Historical OHLCV] --> B[Causal financial features]
+ B --> C[Training-fitted standardization]
+ C --> D[Quantum input encoding]
+ C --> E[Classical benchmarks]
+ D --> F[Recurrent density-matrix evolution]
+ F --> G[Pauli observables and information diagnostics]
+ G --> H[Ridge readout]
+ E --> I[Chronological held-out evaluation]
+ H --> I
+ F --> J[Temporal reconstruction and spectral analysis]
+```
+
+### Mathematical formulation and derivations
+
+Let $P_t$ be the closing price and $h$ the forecast horizon. The logarithmic target follows from the price ratio:
+
+$$y_{t,h}=\log(P_{t+h}/P_t),\qquad \widehat P_{t+h}=P_t e^{\widehat y_{t,h}}.$$
+
+For standardized encoded group $g_j$, the implemented input angles are
+
+$$\theta_j=\frac{\pi}{2}(1+\tanh(\kappa g_{j,0})),\qquad \phi_j=\pi\tanh(\kappa\,\mathrm{mean}(g_{j,1:})).$$
+
+The phase is zero for a singleton group. The input state is a tensor product of normalized single-qubit states:
+
+$$|\psi_t\rangle=\bigotimes_j\left(\cos(\theta_j/2)|0\rangle+e^{i\phi_j}\sin(\theta_j/2)|1\rangle\right).$$
+
+For seeded couplings $J_{ij}$ and local fields $b_i$, the Hamiltonian and evolution are
+
+$$H=c\sum_{i<j}J_{ij}Z_iZ_j+\sum_i b_iX_i,\qquad U=e^{-i\tau H}.$$
+
+Hermiticity implies $U^\dagger U=I$. With memory state $M_{t-1}$ and depolarization probability $p$,
+
+$$R_t=U(|\psi_t\rangle\langle\psi_t|\otimes M_{t-1})U^\dagger,$$
+$$\rho_t=(1-p)R_t+pI_D/D,\qquad M_t=\operatorname{Tr}_A\rho_t.$$
+
+Trace preservation follows from cyclicity: $\operatorname{Tr}(UXU^\dagger)=\operatorname{Tr}(X)$. Partial trace preserves total trace, so normalized initial memory $I_B/B$ remains normalized. In a product basis, $(M_t)_{bb'}=\sum_a(\rho_t)_{ab,ab'}$.
+
+```mermaid
+flowchart LR
+ A[Encoded input state] --> C[Tensor product]
+ B[Previous memory state] --> C
+ C --> D[Unitary evolution and optional noise]
+ D --> E[Pauli expectation values]
+ D --> F[Partial trace over input]
+ F --> B
+ E --> G[Forecast readout]
+ D --> H[Quantum information diagnostics]
+```
+
+The readout features are $z_{t,k}=\operatorname{Tr}(\rho_t O_k)$ for single-qubit $Z_i$ and pairwise $Z_iZ_j$. For centered training design $Z$ and target $y$, ridge minimizes
+
+$$L(w)=\|y-Zw\|_2^2+\alpha\|w\|_2^2.$$
+
+Setting its gradient to zero gives $(Z^\top Z+\alpha I)w=Z^\top y$ and hence $w=(Z^\top Z+\alpha I)^{-1}Z^\top y$ for positive $\alpha$. The intercept is unpenalized; centering gives the corresponding intercept from training means.
+
+### Information measures and spectral interpretation
+
+For eigenvalues $\lambda_i$ of $\rho$, normalization gives $\sum_i\lambda_i=1$. Diagonalizing the density operator yields
+
+$$S(\rho)=-\sum_i\lambda_i\log_2\lambda_i,\qquad \gamma=\operatorname{Tr}(\rho^2)=\sum_i\lambda_i^2.$$
+
+The participation ratio $1/\gamma$ ranges from 1 for a pure state to $D$ for the maximally mixed state. It is not necessarily the algebraic rank. Mutual information is $I(A:B)=S(A)+S(B)-S(AB)$; it measures total correlations, not entanglement alone. Negativity is $(\|\rho^{T_A}\|_1-1)/2$. Squared Uhlmann fidelity is $F(\rho,\sigma)=(\operatorname{Tr}\sqrt{\sqrt\rho\sigma\sqrt\rho})^2$.
+
+### Memory and forecast evaluation
+
+For lag $\ell$, the memory probe fits a ridge map from current states to past encoded inputs. Its reported score is the mean of squared held-out Pearson correlations over valid components:
+
+$$m(\ell)=\frac{1}{K_\ell}\sum_{j\in V_\ell}\operatorname{corr}(x_{t-\ell,j},\widehat x_{t-\ell,j})^2.$$
+
+This is not the residual-based coefficient of determination. The interacting-minus-uncoupled contrast is descriptive and does not isolate a causal quantum advantage.
+
+For $N$ held-out returns, the zero-return baseline gives
+
+$$\mathrm{RMSE}_{bp}=10^4\sqrt{\frac1N\sum_t(y_t-\widehat y_t)^2},\qquad R^2_{OOS}=1-\frac{\sum_t(y_t-\widehat y_t)^2}{\sum_t y_t^2}.$$
+
+The latter is undefined if the denominator is zero. The price interval uses validation return residuals $e=y-\widehat y$ and their 2.5th and 97.5th percentiles:
+
+$$[L,U]=[P_t e^{\widehat y+q_{.025}(e)},\ P_t e^{\widehat y+q_{.975}(e)}].$$
+
+```mermaid
+flowchart LR
+ A[First 60%: initial training] --> B[Next 20%: validation]
+ B --> C[Final 20%: held-out forecasts]
+ C --> D[Report error and interval coverage]
+ B --> E[Residual quantiles and model selection]
+ E --> C
+```
+
+The overview interval marker is a fixed representation of the forecast, not an adjustable model parameter. The forecast explorer separately allows selection of historical observations. All diagrams describe the implemented architecture rather than empirical findings.
+
 ## Interpretation and limitations
 
 Small differences in forecast error are not sufficient to establish statistical significance. Financial returns are noisy, nonstationary and dependent; overlapping horizons further complicate inference. The current evaluation does not establish economic profitability, account for execution costs, or prove a quantum speedup. Cumulative one-step log returns are descriptive, not strategy P&L. Robust conclusions require repeated independent time windows, multiple seeds, matched-input and matched-complexity controls, synthetic memory probes, uncertainty estimates and correction for multiple comparisons. Density-matrix simulation scales exponentially with qubit count.
+
+## Local forecast comparison
+
+Price-level curves can conceal small forecast differences. The forecast explorer therefore includes selectable local windows and two paired diagnostics. For quantum prediction $P_Q$, random-walk prediction $P_R$, and realized price $P_A$, the divergence is
+
+$$D_t=10^4\log(P_Q/P_R).$$
+
+The relative absolute price error is
+
+$$G_t=|P_R-P_A|-|P_Q-P_A|.$$
+
+Positive $G_t$ indicates a smaller absolute price error for the quantum model. The window reports wins, losses and ties; these are descriptive counts, not independent statistical trials or evidence of profitability. The divergence and error charts use symmetric zero-centered axes, while the local price chart uses a window-specific scale.
 
 ## Research environment
 
