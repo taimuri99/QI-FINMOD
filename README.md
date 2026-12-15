@@ -173,3 +173,21 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m unittest discover -
 ```
 
 Synthetic tests check basic behavior, not real-market predictive accuracy. Keep `.venv`, caches, secrets and generated data out of Git.
+
+## Beta 7 — Quantum laboratory (initial increment)
+
+The existing NumPy/SciPy simulator remains the reference. New diagnostics are registered in `backend/quantum_diagnostics.py`: subsystem entropy, negativity, logarithmic negativity, computational-basis L1 coherence and successive-state trace distance. The latest observed state is exported as real/imaginary matrices and eigenvalues. These diagnostics are analysis-only; the original four diagnostic readout features remain unchanged.
+
+`backend/memory.py` measures held-out historical reconstruction of encoded financial inputs using fixed ridge readouts, lags 1–24, and quantum, uncoupled, classical reservoir and current-input controls. Mean squared correlation is descriptive, not intrinsic memory capacity; autocorrelated inputs can inflate it. Qiskit integration, synthetic memory tests, new forecast targets and significance testing remain future work.
+
+Install replacement files at their matching paths, activate the existing virtual environment, run `python -m unittest discover -s tests`, then `bash run.sh`. Existing hosting configuration is unchanged.
+
+## Beta 7.1 — Optional Qiskit and research workspace
+
+Install locally in the existing environment: `python -m pip install -r requirements-qiskit.txt`. Restart QIF with `bash run.sh`, then select Simulation engine in the experiment form. NumPy is the default; Qiskit uses DensityMatrix.evolve and partial_trace with the same SciPy-generated unitary and identical noise, encoding and readout. Qiskit indexes the least significant qubit first, so the input subsystem is traced using the highest indices. This is exact classical simulation, not Aer shot sampling or hardware. Cloud configuration is unchanged; Qiskit is local only.
+
+Financial intelligence now shows the feature catalog before a run and trailing measured statistics after a run. Older saved results without feature_analysis need a new experiment. The quantum lab includes an independent interactive qubit illustration and a memory-flow diagram.
+
+Suggested tests: run the same BTCUSDT archive configuration with both engines, then vary coupling, encoding, and input count one at a time. Compare forecast metrics, density matrices and reconstruction curves. Numerical agreement is expected, not improved accuracy from changing libraries.
+
+Run `python -m unittest discover -s tests`. Qiskit parity tests skip if the optional library is absent.

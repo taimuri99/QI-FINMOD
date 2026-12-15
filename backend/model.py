@@ -20,8 +20,10 @@ def evaluate(d,interval,qubits, coupling=1.,tau=.7,inputs=2,encoding=1.,noise=0.
     if tr-horizon<100 or te-tr<horizon: raise ValueError('Insufficient data: increase days or reduce interval/horizon')
     X=StandardScaler().fit(X[:tr]).transform(X); X=np.clip(X,-8,8)
     Z=encode(X,tr,inputs,method,seed)
-    args=dict(n=qubits,seed=seed,tau=tau,inputs=inputs,encoding=encoding,noise=noise)
-    Q,info=reservoir(Z,coupling=coupling,diagnostics=diagnostics,**args); Q0,_=reservoir(Z,coupling=0,**args)
+    simulator=kwargs.get("simulator","numpy")
+    args=dict(simulator=simulator,n=qubits,seed=seed,tau=tau,inputs=inputs,encoding=encoding,noise=noise)
+    lab={} if diagnostics else None
+    Q,info=reservoir(Z,coupling=coupling,diagnostics=diagnostics,lab=lab,**args); Q0,_=reservoir(Z,coupling=0,**args)
     rng=np.random.default_rng(seed); W=rng.normal(size=(Q.shape[1],Q.shape[1])); W*=.8/max(abs(np.linalg.eigvals(W))); V=rng.normal(size=(X.shape[1],Q.shape[1])); state=np.zeros(Q.shape[1]); es=[]
     for x in X: state=np.tanh(state@W+x@V); es.append(state.copy())
     features={'quantum':Q,'no_interaction':Q0,'linear':X,'classical_reservoir':np.array(es),'nonlinear':X}
@@ -45,4 +47,9 @@ def evaluate(d,interval,qubits, coupling=1.,tau=.7,inputs=2,encoding=1.,noise=0.
         row=dict(origin_price=float(prev[j]),actual_return=float(y[te+j]),time=(f.index[te+j]+pd.Timedelta(minutes=(horizon+1)*interval)).isoformat(),actual=float(actual[j]),**{k:float(prev[j]*np.exp(v[j])) for k,v in preds.items()})
         if diagnostics: row.update(zip(['entropy','mutual_information','purity','fidelity'],map(float,info[te+j])))
         rows.append(row)
-    price=float(d.close.iloc[-1]); q=next_returns['quantum']; lo,hi=np.quantile(residuals,[.025,.975]); return dict(metrics=metrics,predictions=rows,next_forecast=dict(time=(f.index[-1]+pd.Timedelta(minutes=(horizon+1)*interval)).isoformat(),price=float(price*np.exp(q)),lower=float(price*np.exp(q+lo)),upper=float(price*np.exp(q+hi))),observations=n,feature_analysis=dict(names=list(f.columns),correlation=f.iloc[:tr].corr().astype(object).where(f.iloc[:tr].corr().notna(),None).values.tolist(),training_rows=tr,series=[dict(time=t.isoformat(),**{k:float(v) for k,v in row.items()}) for t,row in f.iloc[-300:].iterrows()]),horizon=horizon,encoding_method=method,interval_coverage=float(np.mean((y[te:n]>=preds['quantum']+lo)&(y[te:n]<=preds['quantum']+hi))))
+    if lab is not None:
+        from .memory import reconstruction
+        lab["series"]=lab["series"][te:n]
+        lab["snapshot"]["time"]=(f.index[-1]+pd.Timedelta(minutes=interval)).isoformat()
+        lab["memory"]={name:reconstruction(z,Z,tr,te,n) for name,z in [("quantum",Q),("no_interaction",Q0),("classical_reservoir",np.array(es)),("current_input",Z)]}
+    price=float(d.close.iloc[-1]); q=next_returns['quantum']; lo,hi=np.quantile(residuals,[.025,.975]); return dict(simulator=simulator,quantum_lab=lab,metrics=metrics,predictions=rows,next_forecast=dict(time=(f.index[-1]+pd.Timedelta(minutes=(horizon+1)*interval)).isoformat(),price=float(price*np.exp(q)),lower=float(price*np.exp(q+lo)),upper=float(price*np.exp(q+hi))),observations=n,feature_analysis=dict(names=list(f.columns),correlation=f.iloc[:tr].corr().astype(object).where(f.iloc[:tr].corr().notna(),None).values.tolist(),training_rows=tr,series=[dict(time=t.isoformat(),**{k:float(v) for k,v in row.items()}) for t,row in f.iloc[-300:].iterrows()]),horizon=horizon,encoding_method=method,interval_coverage=float(np.mean((y[te:n]>=preds['quantum']+lo)&(y[te:n]<=preds['quantum']+hi))))

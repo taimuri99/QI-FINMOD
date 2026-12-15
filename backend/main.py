@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from .market_data import load
 from .model import evaluate
 from . import live
-ROOT=Path(__file__).resolve().parents[1]; app=FastAPI(title='QIF',version='0.5'); lock=Lock()
+ROOT=Path(__file__).resolve().parents[1]; app=FastAPI(title='QIF',version='0.7'); lock=Lock()
 CLOUD = os.getenv('QIF_CLOUD') == '1'
 PASSWORD = os.getenv('QIF_PASSWORD', '')
 if CLOUD and len(PASSWORD) < 20:
@@ -46,6 +46,7 @@ class Request(BaseModel):
     start:date=date(2025,1,1); days:int=Field(3,ge=1,le=30); interval:Literal[1,5,15,60]=5; qubits:int=Field(4,ge=3,le=6); local:bool=False
     symbol:Literal['BTCUSDT','ETHUSDT','SOLUSDT']='BTCUSDT'; coupling:float=Field(1,ge=0,le=2); tau:float=Field(.7,ge=.1,le=5); inputs:int=Field(2,ge=1,le=3); encoding:float=Field(1,ge=.1,le=3); noise:float=Field(0,ge=0,le=.1); seed:int=Field(42,ge=0,le=2147483647); lookback:int=Field(20,ge=5,le=120); refit:int=Field(60,ge=10,le=1000); diagnostics:bool=True; feature_set:Literal['all','returns','expanded']='all'
     selected_features:list[str]|None=Field(None,max_length=64); horizon:int=Field(1,ge=1,le=24); encoding_method:Literal['grouped','pca','projection']='grouped'
+    simulator:Literal["numpy","qiskit"]="numpy"
     @model_validator(mode='after')
     def check(self):
         if self.inputs>=self.qubits: raise ValueError('At least one memory qubit required')
@@ -58,13 +59,20 @@ def home():
 @app.get('/research')
 def research(): return FileResponse(ROOT/'frontend/index.html')
 @app.get('/api/health')
-def health(): return {'status':'ok','version':'0.5','cloud':CLOUD}
+def health(): return {'status':'ok','version':'0.7','cloud':CLOUD}
+@app.get('/api/simulators')
+def simulators():
+    from .simulators import available
+    a=available(); a['qiskit']=a['qiskit'] and not CLOUD
+    return a
 @app.get('/api/features')
 def features():
     from .features import catalog
     return catalog()
 @app.post('/api/backtest')
 def backtest(req:Request):
+    if req.simulator=="qiskit" and not simulators()["qiskit"]:
+        raise HTTPException(400,"Qiskit is optional and local only; install requirements-qiskit.txt")
     if CLOUD and (req.local or req.qubits > 4 or req.days > 3 or req.days*1440//req.interval > 1000):
         raise HTTPException(400,'Cloud limits: archive only, up to 4 qubits, 3 days and 1000 candles. Try 3 days / 5 minutes.')
     if not lock.acquire(blocking=False): raise HTTPException(409,'Experiment already running')
