@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from .market_data import load
 from .model import evaluate
 from . import live
-ROOT=Path(__file__).resolve().parents[1]; app=FastAPI(title='QIF',version='0.7'); lock=Lock()
+ROOT=Path(__file__).resolve().parents[1]; app=FastAPI(title='QIF',version='0.8'); lock=Lock()
 CLOUD = os.getenv('QIF_CLOUD') == '1'
 PASSWORD = os.getenv('QIF_PASSWORD', '')
 if CLOUD and len(PASSWORD) < 20:
@@ -59,12 +59,11 @@ def home():
 @app.get('/research')
 def research(): return FileResponse(ROOT/'frontend/index.html')
 @app.get('/api/health')
-def health(): return {'status':'ok','version':'0.7','cloud':CLOUD}
+def health(): return {'status':'ok','version':'0.8','cloud':CLOUD}
 @app.get('/api/simulators')
 def simulators():
     from .simulators import available
-    a=available(); a['qiskit']=a['qiskit'] and not CLOUD
-    return a
+    return available()
 @app.get('/api/features')
 def features():
     from .features import catalog
@@ -72,7 +71,7 @@ def features():
 @app.post('/api/backtest')
 def backtest(req:Request):
     if req.simulator=="qiskit" and not simulators()["qiskit"]:
-        raise HTTPException(400,"Qiskit is optional and local only; install requirements-qiskit.txt")
+        raise HTTPException(400,"Qiskit is not installed on this server; install requirements-qiskit.txt and restart")
     if CLOUD and (req.local or req.qubits > 4 or req.days > 3 or req.days*1440//req.interval > 1000):
         raise HTTPException(400,'Cloud limits: archive only, up to 4 qubits, 3 days and 1000 candles. Try 3 days / 5 minutes.')
     if not lock.acquire(blocking=False): raise HTTPException(409,'Experiment already running')

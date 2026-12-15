@@ -184,10 +184,20 @@ Install replacement files at their matching paths, activate the existing virtual
 
 ## Beta 7.1 — Optional Qiskit and research workspace
 
-Install locally in the existing environment: `python -m pip install -r requirements-qiskit.txt`. Restart QIF with `bash run.sh`, then select Simulation engine in the experiment form. NumPy is the default; Qiskit uses DensityMatrix.evolve and partial_trace with the same SciPy-generated unitary and identical noise, encoding and readout. Qiskit indexes the least significant qubit first, so the input subsystem is traced using the highest indices. This is exact classical simulation, not Aer shot sampling or hardware. Cloud configuration is unchanged; Qiskit is local only.
+Install locally in the existing environment: `python -m pip install -r requirements-qiskit.txt`. Restart QIF with `bash run.sh`, then select Simulation engine in the experiment form. NumPy is the default; Qiskit uses DensityMatrix.evolve and partial_trace with the same SciPy-generated unitary and identical noise, encoding and readout. Qiskit indexes the least significant qubit first, so the input subsystem is traced using the highest indices. This is exact classical simulation, not Aer shot sampling or hardware. In Beta 7.1 Qiskit was local only; Beta 8 enables it on Render.
 
 Financial intelligence now shows the feature catalog before a run and trailing measured statistics after a run. Older saved results without feature_analysis need a new experiment. The quantum lab includes an independent interactive qubit illustration and a memory-flow diagram.
 
 Suggested tests: run the same BTCUSDT archive configuration with both engines, then vary coupling, encoding, and input count one at a time. Compare forecast metrics, density matrices and reconstruction curves. Numerical agreement is expected, not improved accuracy from changing libraries.
 
 Run `python -m unittest discover -s tests`. Qiskit parity tests skip if the optional library is absent.
+
+## Beta 8 — Cloud quantum simulation
+
+Both engines are selectable when installed on the server. NumPy remains the default. Render uses the Free instance and installs both requirements files. Existing authentication, single-worker lock, archive-only limit of four qubits, three days and 1000 candles, and disabled live worker are retained. No IBM account or hardware is used.
+
+### Update and use
+
+Copy the four Beta 8 replacement files to their matching paths in a working Beta 7.1 checkout. Keep requirements-qiskit.txt and backend/simulators.py from Beta 7.1. Commit and push to main. In Render, verify the service Build Command is `python -m pip install -r requirements.txt -r requirements-qiskit.txt` (update manually if Blueprint sync has not applied it). Keep the existing password and Python version settings. Deploy and check `/api/health` reports 0.8, then open `/research` and select Qiskit. Run identical NumPy and Qiskit experiments to check parity. For local use, activate .venv and install requirements-qiskit.txt if needed, then run `bash run.sh`.
+
+Free hosting has 512 MB RAM; Qiskit runtime memory and deployment are not yet verified. If deployment fails, restore the previous successful deploy or revert the Beta 8 commit and restore the old build command. No paid upgrade is required. Review Render billing and build spend limits: https://render.com/docs/free and https://render.com/docs/build-pipeline.
