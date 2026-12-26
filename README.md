@@ -4,6 +4,132 @@
 
 QIF is a computational research platform for investigating the relationship between quantum information dynamics, temporal memory and short-horizon financial forecasting. It combines historical market observations, causal financial feature engineering, simulated open quantum reservoirs and classical statistical learning within a chronological evaluation framework. Its central question is whether quantum-inspired state representations contain incremental predictive information relative to conventional models. QIF is a classical simulation research environment, not a trading system or evidence of quantum computational advantage.
 
+## Practical research guide
+
+### What are we trying to do?
+
+Imagine observing a market every five minutes. Given everything known at the end of the current five-minute interval, can we estimate the change in price over the next interval? QIF investigates whether a simulated quantum system can transform recent financial observations into useful predictive features. It does not assume that quantum physics governs market prices.
+
+Think of the reservoir as a recurrent numerical processor: it receives a new input, combines it with an internal state left by earlier inputs, updates that state and exposes measurements to a conventional regression model. The regression model learns the mapping to future returns. The reservoir itself does not learn its Hamiltonian during this procedure.
+
+```mermaid
+flowchart LR
+    A[Historical candles] --> B[Financial features]
+    B --> C[Encode input qubits]
+    C --> D[Simulated quantum evolution]
+    D --> E[Measure observables]
+    D --> F[Retain memory state]
+    F --> D
+    E --> G[Train classical readout]
+    G --> H[Forecast return and price]
+    H --> I[Compare with actual outcomes and benchmarks]
+```
+
+### Financial concepts from first principles
+
+A candle summarizes trades within a time interval: **open** is the first price, **high** and **low** are the extremes, **close** is the last price and **volume** is the amount traded. OHLCV is shorthand for these five quantities. BTCUSDT means Bitcoin priced in USDT; ETHUSDT and SOLUSDT similarly represent Ether and Solana.
+
+A return describes relative price change rather than the absolute price. If a price rises from 100 to 101, its simple return is 1%, and its log return is approximately 0.995%. A basis point (bp) is 0.01 percentage points. Volatility describes the variability of returns, not their direction. Momentum describes recent directional movement; liquidity concerns how easily an asset can be traded. Candle-based liquidity indicators are proxies, not direct measurements of bid-ask spreads or order-book depth.
+
+Inputs (features) are quantities available when a forecast is made. The target is the future log return that the model attempts to predict. Changing the input features does not change the target. Standardization puts features on comparable numerical scales using training statistics; it must not use future test observations.
+
+### Configuring an experiment
+
+| Dashboard setting | What it controls | Practical interpretation |
+| --- | --- | --- |
+| Start date (UTC) | Beginning of historical window | Select a past market period; UTC avoids local-time ambiguity. |
+| Days | Length of historical window | More days usually provide more training examples. |
+| Candle interval | Minutes per observation | Five-minute candles summarize five minutes of trades; longer intervals yield fewer observations. |
+| Asset | Market being studied | Select BTCUSDT, ETHUSDT or SOLUSDT. Each run studies one asset. |
+| Data source | Origin of candles | Binance archive for historical experiments; local CSV where supported. |
+| Qubits | Total simulated quantum bits | More qubits increase state dimension exponentially, not necessarily accuracy. |
+| Input qubits | Qubits prepared from current features | Remaining qubits retain memory; at least one of each is needed. |
+| Coupling | Scale of pairwise interactions | Zero removes ZZ interactions, not local X fields. Larger values alter information transfer, not necessarily improve it. |
+| Evolution time | Duration of simulated unitary update | A model parameter, not the candle interval or wall-clock runtime. |
+| Encoding | Sensitivity of input angles and phases | Larger values can saturate the nonlinear tanh mapping. |
+| Noise | Depolarizing mixture per step | Zero is noiseless; 0.02 mixes in 2% maximally mixed state each step. |
+| Lookback | Rolling feature window in candles | At five minutes, 20 candles represent 100 minutes. Some features use their own fixed windows. |
+| Refit periods | Candles between readout retraining | At five minutes, 60 candles represent five hours. |
+| Random seed | Reproducible random initialization | Hold fixed for controlled comparisons; vary across repeated experiments. |
+| Feature set | Preset input variables | Returns only, six baseline features (legacy `all`), or expanded registry. |
+| Individual feature selection | Explicit input list | Overrides the preset when nonempty. |
+| Forecast steps | Number of candles ahead | Three steps at five minutes means 15 minutes ahead. |
+| Simulation engine | Numerical implementation | NumPy/SciPy or Qiskit; both simulate the same mathematical dynamics on classical computers. |
+| Encoding method | Mapping of features to input groups | Grouped, PCA or seeded random projection. |
+| Diagnostics | Additional state and memory measurements | Enable for research analysis; may increase runtime. |
+
+Grouped encoding partitions features among input qubits; the first component of each group controls an angle and the remaining components contribute through their mean to a phase. PCA compresses correlated inputs into training-fitted directions of high variance; random projection mixes inputs using a reproducible random matrix. Neither compression method guarantees preservation of predictive information.
+
+### Choosing enough data
+
+For continuous crypto markets, the expected raw candle count is days × 1,440 / interval in minutes (assuming complete aligned candles). Feature warm-up and the forecast horizon reduce usable labeled observations. QIF uses a chronological 60/20/20 training, validation and test split, with horizon-aware fitting boundaries.
+
+| Example | Raw candles | Forecast horizon with three steps |
+| --- | ---: | --- |
+| Two days, 60-minute candles | 48 | 3 hours |
+| Two days, 15-minute candles | 192 | 45 minutes |
+| Two days, 5-minute candles | 576 | 15 minutes |
+| Three days, 5-minute candles | 864 | 15 minutes |
+
+The first example is especially likely to be too small for model fitting and long-lag memory diagnostics. The cloud limits are described under Research environment. Being below the maximum candle count does not guarantee sufficient usable samples. If a run fails, inspect the terminal error, verify data availability and feature validity, and consider increasing the number of observations. Changing candle interval also changes the physical meaning of lookback, refit and forecast steps. Do not compare such runs as if they differed only in sample size.
+
+### Quantum information without prior physics
+
+A classical bit is 0 or 1. A qubit is represented by two complex amplitudes whose squared magnitudes sum to one. These amplitudes describe a quantum state, not a price or a probability of a price rise. A density matrix describes a state including mixtures and correlations. Its eigenvalues are nonnegative and sum to one for a valid normalized state.
+
+For four qubits there are 16 computational basis states, so the full density matrix is 16 × 16. With two input qubits and two memory qubits, the retained memory matrix is 4 × 4. Input encoding prepares new input states from financial numbers. The Hamiltonian specifies the simulated interactions and local dynamics; unitary evolution updates the combined state. Partial trace discards the input subsystem while retaining the reduced memory state. This is a mathematical operation, not a physical measurement of market data.
+
+The reservoir exposes expectation values of Pauli Z and ZZ observables: bounded numerical summaries of individual qubits and pairwise correlations. A classical ridge regression learns weights for these summaries. Regularization penalizes large weights to reduce overfitting. The resulting forecast is still a conventional numerical estimate of a future return.
+
+### Reading the dashboard
+
+| Workspace | How to use it |
+| --- | --- |
+| Research Terminal | Configure a historical experiment, run it, and inspect errors and logs. |
+| Overview | Read the next historical forecast, empirical range and headline test metrics. The range marker is fixed, not a slider. |
+| Forecasts | Compare actual and predicted prices/returns, inspect individual observations and zoom into differences between quantum and random walk. |
+| Benchmarks | Compare models on the same held-out outcomes; do not judge accuracy from price-chart overlap alone. |
+| Financial Intelligence | Inspect feature statistics and correlations; correlation is not causation and may reveal redundant inputs. |
+| Quantum Lab | Inspect the state matrix, eigenvalues and information diagnostics; these characterize the simulated state. |
+| Memory Analysis | Compare how well current representations reconstruct past encoded inputs at different lags. |
+
+### Understanding the results
+
+| Measurement | Meaning for a new reader |
+| --- | --- |
+| Return RMSE | Typical squared-error-based return prediction scale in basis points; lower is better. Large errors receive extra weight. |
+| Price MAE | Mean absolute difference between predicted and actual price, in quote currency units; lower is better. |
+| Direction accuracy | Fraction of correctly predicted return directions; not a measure of trading profitability. |
+| Out-of-sample R² | Skill relative to predicting zero return. Positive means lower squared return error, negative means worse. |
+| Empirical forecast range | Bounds derived from validation residuals; not guaranteed future coverage. |
+| Forecast divergence | Difference between quantum and random-walk forecasts on a log basis-point scale; not an accuracy score. |
+| Relative absolute error | Positive when the quantum forecast is closer to the actual price than random walk. |
+| Entropy | State mixedness, in bits; zero for a pure state and at most the number of qubits for the full state. |
+| Purity | Sum of squared eigenvalues; one for a pure state and 1/D for a maximally mixed D-dimensional state. |
+| Mutual information | Total correlations between input and memory subsystems, including classical and quantum correlations. |
+| Fidelity | Similarity of successive states; one means identical states under the squared convention used here. |
+| Negativity / log negativity | Entanglement diagnostics based on partial transpose; zero does not exclude all entanglement in general. |
+| Coherence | Off-diagonal magnitude in the chosen computational basis; basis dependent. |
+| Trace distance | Distinguishability of successive states, between zero and one. |
+| Eigenvalue spectrum | Distribution of state weights; helps check normalization and mixedness. |
+| Participation ratio | Inverse purity; effective number of occupied state components, not exact matrix rank. |
+| Memory reconstruction | Held-out squared correlation between reconstructed and past encoded inputs. High scores can also arise from autocorrelated inputs. |
+
+The random walk benchmark predicts no change from the latest observed price. Linear ridge regression uses financial inputs directly; gradient boosting captures nonlinear relationships; a classical reservoir provides recurrent features without quantum dynamics. The uncoupled quantum reservoir removes pairwise interactions, and the information-augmented readout adds state diagnostics to observables. These comparisons help isolate possible sources of predictive information but are not proof of quantum advantage.
+
+### First experiment: a guided walkthrough
+
+1. Open the Research Terminal. Select BTCUSDT, start date 2025-01-01, three days and five-minute candles.
+2. Select four qubits, two input qubits, coupling 1, evolution time 0.7, encoding 1, noise 0 and seed 42.
+3. Set lookback 20, refit 60, forecast steps 1, baseline features, grouped encoding and NumPy. Enable diagnostics where available.
+4. Run the experiment. With complete data there are 864 raw candles; fewer remain after feature preparation and target construction.
+5. Inspect Overview and Benchmarks. A negative forecasting skill means the quantum model lost to the zero-return baseline on squared return error.
+6. Inspect Forecasts and its local comparison charts. Small differences between price curves may matter on the return scale.
+7. Inspect Quantum Lab and Memory Analysis. At five-minute resolution, lag 1 is five minutes and lag 24 is two hours. State mixedness and reconstruction are not themselves evidence of predictive accuracy.
+8. Export the JSON and record the configuration. Repeat with only one change, such as coupling zero or Qiskit instead of NumPy. Use separate historical windows and seeds before drawing general conclusions.
+
+This walkthrough is an example protocol, not a promise of successful execution or superior results. The scientific sections below give the precise mathematical definitions and limitations.
+
 ## Research questions
 
 1. Do interacting quantum reservoirs improve out-of-sample return prediction relative to zero-return, linear and nonlinear classical benchmarks?
