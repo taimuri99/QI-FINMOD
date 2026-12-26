@@ -66,37 +66,37 @@ flowchart TD
 
 Let $P_t$ be the closing price and $h$ the forecast horizon. The logarithmic target follows from the price ratio:
 
-$$
+```math
 y_{t,h}=\log(P_{t+h}/P_t),\qquad \widehat P_{t+h}=P_t e^{\widehat y_{t,h}}.
-$$
+```
 
 For standardized encoded group $g_j$, the implemented input angles are
 
-$$
+```math
 \theta_j=\frac{\pi}{2}(1+\tanh(\kappa g_{j,0})),\qquad \phi_j=\pi\tanh(\kappa\,\mathrm{mean}(g_{j,1:})).
-$$
+```
 
 The phase is zero for a singleton group. The input state is a tensor product of normalized single-qubit states:
 
-$$
+```math
 |\psi_t\rangle=\bigotimes_j\left(\cos(\theta_j/2)|0\rangle+e^{i\phi_j}\sin(\theta_j/2)|1\rangle\right).
-$$
+```
 
 For seeded couplings $J_{ij}$ and local fields $b_i$, the Hamiltonian and evolution are
 
-$$
+```math
 H=c\sum_{i,j:\,i\lt j}J_{ij}Z_iZ_j+\sum_i b_iX_i,\qquad U=e^{-i\tau H}.
-$$
+```
 
 Hermiticity implies $U^\dagger U=I$. With memory state $M_{t-1}$ and depolarization probability $p$,
 
-$$
+```math
 R_t=U(|\psi_t\rangle\langle\psi_t|\otimes M_{t-1})U^\dagger,
-$$
+```
 
-$$
+```math
 \rho_t=(1-p)R_t+pI_D/D,\qquad M_t=\mathrm{Tr}_A\rho_t.
-$$
+```
 
 Trace preservation follows from cyclicity: $\mathrm{Tr}(UXU^\dagger)=\mathrm{Tr}(X)$. Partial trace preserves total trace, so normalized initial memory $I_B/B$ remains normalized. In a product basis, $(M_t)_{bb'}=\sum_a(\rho_t)_{ab,ab'}$.
 
@@ -114,9 +114,9 @@ flowchart LR
 
 The readout features are $z_{t,k}=\mathrm{Tr}(\rho_t O_k)$ for single-qubit $Z_i$ and pairwise $Z_iZ_j$. For centered training design $Z$ and target $y$, ridge minimizes
 
-$$
-L(w)=\Verty-Zw\Vert_2^2+\alpha\Vertw\Vert_2^2.
-$$
+```math
+L(w)=\|y-Zw\|_2^2+\alpha\|w\|_2^2.
+```
 
 Setting its gradient to zero gives $(Z^\top Z+\alpha I)w=Z^\top y$ and hence $w=(Z^\top Z+\alpha I)^{-1}Z^\top y$ for positive $\alpha$. The intercept is unpenalized; centering gives the corresponding intercept from training means.
 
@@ -124,33 +124,33 @@ Setting its gradient to zero gives $(Z^\top Z+\alpha I)w=Z^\top y$ and hence $w=
 
 For eigenvalues $\lambda_i$ of $\rho$, normalization gives $\sum_i\lambda_i=1$. Diagonalizing the density operator yields
 
-$$
+```math
 S(\rho)=-\sum_i\lambda_i\log_2\lambda_i,\qquad \gamma=\mathrm{Tr}(\rho^2)=\sum_i\lambda_i^2.
-$$
+```
 
-The participation ratio $1/\gamma$ ranges from 1 for a pure state to $D$ for the maximally mixed state. It is not necessarily the algebraic rank. Mutual information is $I(A:B)=S(A)+S(B)-S(AB)$; it measures total correlations, not entanglement alone. Negativity is $(\Vert\rho^{T_A}\Vert_1-1)/2$. Squared Uhlmann fidelity is $F(\rho,\sigma)=(\mathrm{Tr}\sqrt{\sqrt\rho\sigma\sqrt\rho})^2$.
+The participation ratio $1/\gamma$ ranges from 1 for a pure state to $D$ for the maximally mixed state. It is not necessarily the algebraic rank. Mutual information is $I(A:B)=S(A)+S(B)-S(AB)$; it measures total correlations, not entanglement alone. Negativity is $(\|\rho^{T_A}\|_1-1)/2$. Squared Uhlmann fidelity is $F(\rho,\sigma)=(\mathrm{Tr}\sqrt{\sqrt\rho\sigma\sqrt\rho})^2$.
 
 ### Memory and forecast evaluation
 
 For lag $\ell$, the memory probe fits a ridge map from current states to past encoded inputs. Its reported score is the mean of squared held-out Pearson correlations over valid components:
 
-$$
+```math
 m(\ell)=\frac{1}{K_\ell}\sum_{j\in V_\ell}\mathrm{corr}(x_{t-\ell,j},\widehat x_{t-\ell,j})^2.
-$$
+```
 
 This is not the residual-based coefficient of determination. The interacting-minus-uncoupled contrast is descriptive and does not isolate a causal quantum advantage.
 
 For $N$ held-out returns, the zero-return baseline gives
 
-$$
+```math
 \mathrm{RMSE}_{bp}=10^4\sqrt{\frac1N\sum_t(y_t-\widehat y_t)^2},\qquad R^2_{OOS}=1-\frac{\sum_t(y_t-\widehat y_t)^2}{\sum_t y_t^2}.
-$$
+```
 
 The latter is undefined if the denominator is zero. The price interval uses validation return residuals $e=y-\widehat y$ and their 2.5th and 97.5th percentiles:
 
-$$
+```math
 [L,U]=[P_t e^{\widehat y+q_{.025}(e)},\ P_t e^{\widehat y+q_{.975}(e)}].
-$$
+```
 
 ```mermaid
 flowchart LR
@@ -171,17 +171,49 @@ Small differences in forecast error are not sufficient to establish statistical 
 
 Price-level curves can conceal small forecast differences. The forecast explorer therefore includes selectable local windows and two paired diagnostics. For quantum prediction $P_Q$, random-walk prediction $P_R$, and realized price $P_A$, the divergence is
 
-$$
+```math
 D_t=10^4\log(P_Q/P_R).
-$$
+```
 
 The relative absolute price error is
 
-$$
+```math
 G_t=|P_R-P_A|-|P_Q-P_A|.
-$$
+```
 
 Positive $G_t$ indicates a smaller absolute price error for the quantum model. The window reports wins, losses and ties; these are descriptive counts, not independent statistical trials or evidence of profitability. The divergence and error charts use symmetric zero-centered axes, while the local price chart uses a window-specific scale.
+
+## Financial feature catalogue and input scope
+
+The current registry contains 31 engineered variables, all derived from the selected asset's OHLCV history. They are not 31 independent data sources. The forecast target remains the forward log return; selecting a different input does not change that target.
+
+| Group | Feature identifiers | Interpretation |
+| --- | --- | --- |
+| Baseline (6) | `r`, `r5`, `r15`, `vol`, `volume`, `range` | One-, five- and fifteen-bar returns, rolling return standard deviation, log volume change and normalized high-low range |
+| Momentum (6) | `acceleration`, `rsi`, `ema_deviation`, `macd`, `bollinger`, `slope` | Changes in returns, rolling return-based RSI, moving-average deviations and trend |
+| Risk (6) | `realized_vol`, `ewma_vol`, `parkinson`, `garman_klass`, `atr`, `downside` | Trailing return dispersion and range-based risk estimates |
+| Volume (5) | `relative_volume`, `volume_momentum`, `obv_change`, `illiquidity`, `money_flow` | Relative activity, signed volume and liquidity proxies |
+| Information (5) | `shannon`, `permutation`, `autocorrelation`, `skewness`, `kurtosis` | Return-sign entropy, ordinal-pattern entropy and distributional dependence |
+| Regime (3) | `trend_regime`, `vol_regime`, `volume_regime` | Trailing trend, relative volatility and above-average volume |
+
+The `returns` selection uses the three baseline returns; `all` uses six baseline features; `expanded` uses the full registry. A nonempty explicit `selected_features` list overrides the preset. Features with undefined values inside the usable series cause the experiment to fail rather than silently impute observations.
+
+## Experimental reproducibility and controls
+
+A reproducible reference configuration is BTCUSDT, 1 January 2025, three days, five-minute candles, four qubits, two input qubits, coupling 1, evolution time 0.7, encoding strength 1, noise 0, seed 42, lookback 20 bars, refit every 60 bars, horizon one bar, grouped encoding, baseline features and NumPy with diagnostics enabled. This is an example protocol, not a claim of measured performance.
+
+| Controlled comparison | Hold fixed | Scientific question |
+| --- | --- | --- |
+| NumPy versus Qiskit | Data, seed, parameters and features | Are the numerical implementations consistent within floating-point tolerance? |
+| Coupling zero versus nonzero | Input representation, seed and readout procedure | How does interaction affect reconstruction and prediction? |
+| Returns versus baseline versus expanded | Asset, time window, horizon and architecture | Does additional engineered information improve held-out results? |
+| Different historical windows and assets | Evaluation protocol and configuration | Are findings stable across market conditions? |
+
+Retain the exported JSON, exact configuration, run identifier, source, date range, repository commit and dependency versions. Preserve the original data or its checksum separately where possible; the current export is not a complete data-provenance manifest. Report all tested configurations, including negative results. Reserve independent windows for confirmation rather than repeatedly selecting models on the same test set.
+
+## Scope of generalization
+
+The reservoir consumes numerical feature vectors, not asset-specific semantics. The current data layer supports single-asset crypto OHLCV experiments and local CSV input; synchronized cross-asset features, macroeconomic releases and alternative prediction targets are not implemented in this documented configuration. Extending the data layer requires explicit observation availability timestamps, causal alignment, missing-data policies and train-only transformations. The same quantum state update can then be investigated without assuming that its predictive performance transfers across markets.
 
 ## Research environment
 
