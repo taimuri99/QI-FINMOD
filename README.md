@@ -66,26 +66,39 @@ flowchart TD
 
 Let $P_t$ be the closing price and $h$ the forecast horizon. The logarithmic target follows from the price ratio:
 
-$$y_{t,h}=\log(P_{t+h}/P_t),\qquad \widehat P_{t+h}=P_t e^{\widehat y_{t,h}}.$$
+$$
+y_{t,h}=\log(P_{t+h}/P_t),\qquad \widehat P_{t+h}=P_t e^{\widehat y_{t,h}}.
+$$
 
 For standardized encoded group $g_j$, the implemented input angles are
 
-$$\theta_j=\frac{\pi}{2}(1+\tanh(\kappa g_{j,0})),\qquad \phi_j=\pi\tanh(\kappa\,\mathrm{mean}(g_{j,1:})).$$
+$$
+\theta_j=\frac{\pi}{2}(1+\tanh(\kappa g_{j,0})),\qquad \phi_j=\pi\tanh(\kappa\,\mathrm{mean}(g_{j,1:})).
+$$
 
 The phase is zero for a singleton group. The input state is a tensor product of normalized single-qubit states:
 
-$$|\psi_t\rangle=\bigotimes_j\left(\cos(\theta_j/2)|0\rangle+e^{i\phi_j}\sin(\theta_j/2)|1\rangle\right).$$
+$$
+|\psi_t\rangle=\bigotimes_j\left(\cos(\theta_j/2)|0\rangle+e^{i\phi_j}\sin(\theta_j/2)|1\rangle\right).
+$$
 
 For seeded couplings $J_{ij}$ and local fields $b_i$, the Hamiltonian and evolution are
 
-$$H=c\sum_{i<j}J_{ij}Z_iZ_j+\sum_i b_iX_i,\qquad U=e^{-i\tau H}.$$
+$$
+H=c\sum_{i,j:\,i\lt j}J_{ij}Z_iZ_j+\sum_i b_iX_i,\qquad U=e^{-i\tau H}.
+$$
 
 Hermiticity implies $U^\dagger U=I$. With memory state $M_{t-1}$ and depolarization probability $p$,
 
-$$R_t=U(|\psi_t\rangle\langle\psi_t|\otimes M_{t-1})U^\dagger,$$
-$$\rho_t=(1-p)R_t+pI_D/D,\qquad M_t=\operatorname{Tr}_A\rho_t.$$
+$$
+R_t=U(|\psi_t\rangle\langle\psi_t|\otimes M_{t-1})U^\dagger,
+$$
 
-Trace preservation follows from cyclicity: $\operatorname{Tr}(UXU^\dagger)=\operatorname{Tr}(X)$. Partial trace preserves total trace, so normalized initial memory $I_B/B$ remains normalized. In a product basis, $(M_t)_{bb'}=\sum_a(\rho_t)_{ab,ab'}$.
+$$
+\rho_t=(1-p)R_t+pI_D/D,\qquad M_t=\mathrm{Tr}_A\rho_t.
+$$
+
+Trace preservation follows from cyclicity: $\mathrm{Tr}(UXU^\dagger)=\mathrm{Tr}(X)$. Partial trace preserves total trace, so normalized initial memory $I_B/B$ remains normalized. In a product basis, $(M_t)_{bb'}=\sum_a(\rho_t)_{ab,ab'}$.
 
 ```mermaid
 flowchart LR
@@ -99,9 +112,11 @@ flowchart LR
  D --> H[Quantum information diagnostics]
 ```
 
-The readout features are $z_{t,k}=\operatorname{Tr}(\rho_t O_k)$ for single-qubit $Z_i$ and pairwise $Z_iZ_j$. For centered training design $Z$ and target $y$, ridge minimizes
+The readout features are $z_{t,k}=\mathrm{Tr}(\rho_t O_k)$ for single-qubit $Z_i$ and pairwise $Z_iZ_j$. For centered training design $Z$ and target $y$, ridge minimizes
 
-$$L(w)=\|y-Zw\|_2^2+\alpha\|w\|_2^2.$$
+$$
+L(w)=\Verty-Zw\Vert_2^2+\alpha\Vertw\Vert_2^2.
+$$
 
 Setting its gradient to zero gives $(Z^\top Z+\alpha I)w=Z^\top y$ and hence $w=(Z^\top Z+\alpha I)^{-1}Z^\top y$ for positive $\alpha$. The intercept is unpenalized; centering gives the corresponding intercept from training means.
 
@@ -109,25 +124,33 @@ Setting its gradient to zero gives $(Z^\top Z+\alpha I)w=Z^\top y$ and hence $w=
 
 For eigenvalues $\lambda_i$ of $\rho$, normalization gives $\sum_i\lambda_i=1$. Diagonalizing the density operator yields
 
-$$S(\rho)=-\sum_i\lambda_i\log_2\lambda_i,\qquad \gamma=\operatorname{Tr}(\rho^2)=\sum_i\lambda_i^2.$$
+$$
+S(\rho)=-\sum_i\lambda_i\log_2\lambda_i,\qquad \gamma=\mathrm{Tr}(\rho^2)=\sum_i\lambda_i^2.
+$$
 
-The participation ratio $1/\gamma$ ranges from 1 for a pure state to $D$ for the maximally mixed state. It is not necessarily the algebraic rank. Mutual information is $I(A:B)=S(A)+S(B)-S(AB)$; it measures total correlations, not entanglement alone. Negativity is $(\|\rho^{T_A}\|_1-1)/2$. Squared Uhlmann fidelity is $F(\rho,\sigma)=(\operatorname{Tr}\sqrt{\sqrt\rho\sigma\sqrt\rho})^2$.
+The participation ratio $1/\gamma$ ranges from 1 for a pure state to $D$ for the maximally mixed state. It is not necessarily the algebraic rank. Mutual information is $I(A:B)=S(A)+S(B)-S(AB)$; it measures total correlations, not entanglement alone. Negativity is $(\Vert\rho^{T_A}\Vert_1-1)/2$. Squared Uhlmann fidelity is $F(\rho,\sigma)=(\mathrm{Tr}\sqrt{\sqrt\rho\sigma\sqrt\rho})^2$.
 
 ### Memory and forecast evaluation
 
 For lag $\ell$, the memory probe fits a ridge map from current states to past encoded inputs. Its reported score is the mean of squared held-out Pearson correlations over valid components:
 
-$$m(\ell)=\frac{1}{K_\ell}\sum_{j\in V_\ell}\operatorname{corr}(x_{t-\ell,j},\widehat x_{t-\ell,j})^2.$$
+$$
+m(\ell)=\frac{1}{K_\ell}\sum_{j\in V_\ell}\mathrm{corr}(x_{t-\ell,j},\widehat x_{t-\ell,j})^2.
+$$
 
 This is not the residual-based coefficient of determination. The interacting-minus-uncoupled contrast is descriptive and does not isolate a causal quantum advantage.
 
 For $N$ held-out returns, the zero-return baseline gives
 
-$$\mathrm{RMSE}_{bp}=10^4\sqrt{\frac1N\sum_t(y_t-\widehat y_t)^2},\qquad R^2_{OOS}=1-\frac{\sum_t(y_t-\widehat y_t)^2}{\sum_t y_t^2}.$$
+$$
+\mathrm{RMSE}_{bp}=10^4\sqrt{\frac1N\sum_t(y_t-\widehat y_t)^2},\qquad R^2_{OOS}=1-\frac{\sum_t(y_t-\widehat y_t)^2}{\sum_t y_t^2}.
+$$
 
 The latter is undefined if the denominator is zero. The price interval uses validation return residuals $e=y-\widehat y$ and their 2.5th and 97.5th percentiles:
 
-$$[L,U]=[P_t e^{\widehat y+q_{.025}(e)},\ P_t e^{\widehat y+q_{.975}(e)}].$$
+$$
+[L,U]=[P_t e^{\widehat y+q_{.025}(e)},\ P_t e^{\widehat y+q_{.975}(e)}].
+$$
 
 ```mermaid
 flowchart LR
@@ -148,11 +171,15 @@ Small differences in forecast error are not sufficient to establish statistical 
 
 Price-level curves can conceal small forecast differences. The forecast explorer therefore includes selectable local windows and two paired diagnostics. For quantum prediction $P_Q$, random-walk prediction $P_R$, and realized price $P_A$, the divergence is
 
-$$D_t=10^4\log(P_Q/P_R).$$
+$$
+D_t=10^4\log(P_Q/P_R).
+$$
 
 The relative absolute price error is
 
-$$G_t=|P_R-P_A|-|P_Q-P_A|.$$
+$$
+G_t=|P_R-P_A|-|P_Q-P_A|.
+$$
 
 Positive $G_t$ indicates a smaller absolute price error for the quantum model. The window reports wins, losses and ties; these are descriptive counts, not independent statistical trials or evidence of profitability. The divergence and error charts use symmetric zero-centered axes, while the local price chart uses a window-specific scale.
 
