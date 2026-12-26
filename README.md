@@ -43,7 +43,7 @@ Inputs (features) are quantities available when a forecast is made. The target i
 | Asset | Market being studied | Select BTCUSDT, ETHUSDT or SOLUSDT. Each run studies one asset. |
 | Data source | Origin of candles | Binance archive for historical experiments; local CSV where supported. |
 | Qubits | Total simulated quantum bits | More qubits increase state dimension exponentially, not necessarily accuracy. |
-| Input qubits | Qubits prepared from current features | Remaining qubits retain memory; at least one of each is needed. |
+| Input qubits | Qubits prepared from current features | Remaining qubits retain memory; at least one of each is needed. The number of selected financial features must be at least the number of input qubits. |
 | Coupling | Scale of pairwise interactions | Zero removes ZZ interactions, not local X fields. Larger values alter information transfer, not necessarily improve it. |
 | Evolution time | Duration of simulated unitary update | A model parameter, not the candle interval or wall-clock runtime. |
 | Encoding | Sensitivity of input angles and phases | Larger values can saturate the nonlinear tanh mapping. |
@@ -71,7 +71,7 @@ For continuous crypto markets, the expected raw candle count is days × 1,440 / 
 | Two days, 5-minute candles | 576 | 15 minutes |
 | Three days, 5-minute candles | 864 | 15 minutes |
 
-The first example is especially likely to be too small for model fitting and long-lag memory diagnostics. The cloud limits are described under Research environment. Being below the maximum candle count does not guarantee sufficient usable samples. If a run fails, inspect the terminal error, verify data availability and feature validity, and consider increasing the number of observations. Changing candle interval also changes the physical meaning of lookback, refit and forecast steps. Do not compare such runs as if they differed only in sample size.
+The first example is too small for model fitting. After feature warm-up and removal of unobserved targets, let $N$ be the usable labeled sample count, $h$ the forecast horizon, $n_{tr}=\lfloor0.6N\rfloor$ and $n_{te}=\lfloor0.8N\rfloor$. The minimum sample checks require at least 100 training observations after the horizon buffer and a validation segment at least as long as the horizon. These are implementation safeguards, not statistical guarantees of adequate sample size. The cloud limits are described under Research environment. Being below the maximum candle count does not guarantee sufficient usable samples. If a run fails, read the terminal error: expected validation and archive failures include actionable messages. Increase observations if the training sample is too small; for undefined features try a different historical window or feature selection. Unexpected server failures still require service logs. Changing candle interval also changes the physical meaning of lookback, refit and forecast steps. Do not compare such runs as if they differed only in sample size.
 
 ### Quantum information without prior physics
 
@@ -139,7 +139,7 @@ This walkthrough is an example protocol, not a promise of successful execution o
 
 ## Data and forecasting target
 
-Historical Binance spot OHLCV candles are retrieved from the [public archive](https://data.binance.vision/), or supplied through local CSV files. Supported archive assets include BTCUSDT, ETHUSDT and SOLUSDT. The loader checks continuity, duplicate timestamps, valid prices and volume, and aggregates complete intervals. Each experiment considers one asset.
+Historical Binance spot OHLCV candles are retrieved from the [public archive](https://data.binance.vision/), or supplied through local CSV files. Supported archive assets include BTCUSDT, ETHUSDT and SOLUSDT. The loader checks timestamp alignment and continuity, duplicate timestamps, finite numeric OHLCV values, positive prices, nonnegative volume and high-low consistency. It requires the entire requested historical UTC date range for archive runs and excludes incomplete aggregation buckets. It rejects missing observations rather than interpolating market prices. Each experiment considers one asset. Local CSV runs use the entire file rather than the selected start date or day count.
 
 For closing price P(t), the target is the forward log return y(t,h) = log P(t+h) − log P(t). A predicted return is converted to price using P(t) exp(y_hat). The zero-return benchmark predicts the current price. Features are computed using information available at the forecast origin, including lagged returns, volatility, volume and price range. Expanded feature sets include momentum, risk, liquidity proxies, entropy and regime descriptors. The legacy configuration value `all` denotes the six baseline variables; expanded features are a separate selection.
 
@@ -202,7 +202,7 @@ For standardized encoded group $g_j$, the implemented input angles are
 \theta_j=\frac{\pi}{2}(1+\tanh(\kappa g_{j,0})),\qquad \phi_j=\pi\tanh(\kappa\,\mathrm{mean}(g_{j,1:})).
 ```
 
-The phase is zero for a singleton group. The input state is a tensor product of normalized single-qubit states:
+The phase is zero for a singleton group. The feature/projection vector must have at least as many components as input qubits so that each group is nonempty. The input state is a tensor product of normalized single-qubit states:
 
 ```math
 |\psi_t\rangle=\bigotimes_j\left(\cos(\theta_j/2)|0\rangle+e^{i\phi_j}\sin(\theta_j/2)|1\rangle\right).
@@ -348,9 +348,9 @@ The reservoir consumes numerical feature vectors, not asset-specific semantics. 
 - [API health](https://qif-research.onrender.com/api/health)
 - [Source repository](https://github.com/taimuri99/QI-FINMOD)
 
-Local execution requires Python 3.12 and the dependencies in `requirements.txt`; `requirements-qiskit.txt` provides the optional Qiskit engine. From the repository root, activate the virtual environment and run `bash run.sh`. The local dashboard is served at http://127.0.0.1:8000. Tests can be executed with `python -m unittest discover -s tests`.
+Local execution uses Python 3.12 and an isolated virtual environment. Setup and verification instructions are at the end of this document.
 
-The hosted research environment limits experiments to archive data, four qubits, three days, 1,000 aggregated candles and one concurrent experiment per process. Live forecasting is disabled on the hosted service. Saved experiments may be lost when ephemeral storage resets; export JSON results for reproducibility. Older exports may not contain all diagnostic fields. Keep credentials and generated data outside source control.
+The hosted research environment limits experiments to archive data, four qubits, three days, 1,000 aggregated candles and one concurrent experiment per process. Live forecasting is disabled on the hosted service. Experiments are saved as complete JSON files before appearing in history; an invalid historic file is skipped rather than causing the entire history list to fail. Saved experiments may be lost when ephemeral storage resets; export JSON results for reproducibility. Older exports may not contain all diagnostic fields. Keep credentials and generated data outside source control.
 
 ## Selected theoretical references
 
@@ -361,3 +361,47 @@ The hosted research environment limits experiments to archive data, four qubits,
 - Qiskit quantum information API. https://docs.quantum.ibm.com/api/qiskit/quantum_info
 
 These references motivate the mathematical framework; they do not validate QIF's empirical financial results.
+
+
+## Installation and usage
+
+### Access online
+
+Open the [research dashboard](https://qif-research.onrender.com/research) and authenticate if prompted. The [health endpoint](https://qif-research.onrender.com/api/health) reports basic server availability; it does not verify data availability, Qiskit execution or model accuracy.
+
+### Run locally
+
+From the repository root on macOS or Linux with Python 3.12 installed:
+
+```bash
+bash setup.sh
+source .venv/bin/activate
+bash run.sh
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Keep the terminal running; Control-C stops the server. After initial setup, `bash run.sh` is sufficient for the next launch.
+
+For the optional Qiskit simulation engine:
+
+```bash
+.venv/bin/python -m pip install -r requirements-qiskit.txt
+```
+
+Restart the local service after installing Qiskit. Both engines execute classical simulations. A hosted installation must have Qiskit installed on the hosted server, not merely on the client's computer.
+
+### Local data input
+
+When selecting local CSV, place a file named `market.csv` in `data/`. It must have headers `time,open,high,low,close,volume` with contiguous closed one-minute candles, unique UTC-aligned open timestamps, finite prices/volumes and consistent candle ranges. ISO-8601 time strings or Unix timestamps in seconds, milliseconds or microseconds are accepted. The loader uses the entire local CSV and aggregates to the requested candle interval. The archive's start date, day count and asset selection do not filter this file; ensure that it contains only the intended market. Do not commit personal or licensed datasets; the data directory is intended for ignored local files.
+
+### Run automated checks
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/python -m unittest discover -s tests -v
+```
+
+The tests use generated fixtures or mocked data access to verify feature causality, forecast alignment, parameter validation, data quality, numerical state integrity, experiment persistence and API responses. They do not measure actual financial forecasting performance. The simulator parity test runs only if Qiskit is installed. Test the two engines on identical historical configurations before interpreting any numerical differences.
+
+### Hosted deployment
+
+The Render service installs its dependencies using `python -m pip install -r requirements.txt -r requirements-qiskit.txt` and runs Uvicorn with one worker and the platform-provided port. Keep `QIF_CLOUD=1` and the research access password in the host's environment settings, not the repository. The local server does not need to remain running for the hosted dashboard to operate.

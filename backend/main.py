@@ -5,10 +5,11 @@ from pydantic import BaseModel, Field, model_validator
 from datetime import date
 from threading import Lock
 from typing import Literal
-import json, uuid, os, secrets, base64, logging
+import json, uuid, os, secrets, base64, logging, tempfile
 from fastapi import Request as HTTPRequest
 from fastapi.responses import HTMLResponse, JSONResponse
 from .market_data import load
+from .errors import ResearchInputError
 from .model import evaluate
 from . import live
 ROOT=Path(__file__).resolve().parents[1]; app=FastAPI(title='QIF',version='0.8'); lock=Lock()
@@ -16,7 +17,26 @@ CLOUD = os.getenv('QIF_CLOUD') == '1'
 PASSWORD = os.getenv('QIF_PASSWORD', '')
 if CLOUD and len(PASSWORD) < 20:
     raise RuntimeError('Set QIF_PASSWORD to at least 20 characters')
-(ROOT/'data').mkdir(exist_ok=True)
+DATA_DIR = ROOT / 'data'
+DATA_DIR.mkdir(exist_ok=True)
+logger = logging.getLogger(__name__)
+
+
+def save_experiment(result):
+    # Serialize first, then publish atomically. History readers never see partial JSON.
+    payload = json.dumps(result, allow_nan=False)
+    target = DATA_DIR / f"{result['run_id']}.json"
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=DATA_DIR,
+                                         suffix='.tmp', delete=False) as handle:
+            temp = Path(handle.name)
+            handle.write(payload)
+        os.replace(temp, target)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
 
 @app.middleware('http')
 async def protect(request: HTTPRequest, call_next):
@@ -76,19 +96,42 @@ def backtest(req:Request):
         raise HTTPException(400,'Cloud limits: archive only, up to 4 qubits, 3 days and 1000 candles. Try 3 days / 5 minutes.')
     if not lock.acquire(blocking=False): raise HTTPException(409,'Experiment already running')
     try:
-        d=load(req.start,req.days,req.interval,req.local,req.symbol); result=evaluate(d,**req.model_dump(exclude={'start','days','local','symbol'})); result.update(source='local CSV (user supplied)' if req.local else f'Binance {req.symbol} archive',run_id=uuid.uuid4().hex,config=req.model_dump(mode='json')); (ROOT/'data'/f"{result['run_id']}.json").write_text(json.dumps(result,allow_nan=False)); return result
-    except Exception as e:
-        if CLOUD:
-            logging.exception('Backtest failed')
-            raise HTTPException(400,'Backtest failed; check service logs') from e
-        raise HTTPException(400,str(e)) from e
-    finally: lock.release()
+        d = load(req.start, req.days, req.interval, req.local, req.symbol)
+        result = evaluate(d, **req.model_dump(exclude={'start','days','local','symbol'}))
+        result.update(source='local CSV (user supplied)' if req.local else f'Binance {req.symbol} archive',
+                      run_id=uuid.uuid4().hex, config=req.model_dump(mode='json'))
+        save_experiment(result)
+        return result
+    except ResearchInputError as exc:
+        # Only deliberately authored validation messages are exposed publicly.
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        logger.exception('Backtest failed')
+        raise HTTPException(500, 'Backtest failed; check service logs' if CLOUD else str(exc)) from exc
+    finally:
+        lock.release()
 @app.get('/api/experiments')
 def experiments():
-    return [{k:d[k] for k in ('run_id','config','metrics','source')} for p in sorted((ROOT/'data').glob('*.json')) if (d:=json.loads(p.read_text())) and 'run_id' in d]
+    results = []
+    for p in sorted(DATA_DIR.glob('*.json')):
+        try:
+            d = json.loads(p.read_text(encoding='utf-8'))
+            if not isinstance(d, dict) or d.get('run_id') != p.stem or uuid.UUID(p.stem).hex != p.stem:
+                continue
+            if not isinstance(d.get('config'), dict) or not isinstance(d.get('metrics'), list):
+                continue
+            if not isinstance(d.get('source'), str):
+                continue
+            # Reject nonstandard JSON numbers before constructing the response.
+            json.dumps(d['metrics'], allow_nan=False)
+            json.dumps(d['config'], allow_nan=False)
+            results.append({k:d[k] for k in ('run_id','config','metrics','source')})
+        except (OSError, ValueError, UnicodeError):
+            logger.warning('Skipping unreadable or invalid saved experiment: %s', p.name)
+    return results
 @app.get('/api/experiments/{run_id}')
 def experiment(run_id:uuid.UUID):
-    p=ROOT/'data'/f'{run_id.hex}.json'
+    p=DATA_DIR/f'{run_id.hex}.json'
     if not p.exists(): raise HTTPException(404,'Not found')
     return FileResponse(p)
 @app.post('/api/live/start')
